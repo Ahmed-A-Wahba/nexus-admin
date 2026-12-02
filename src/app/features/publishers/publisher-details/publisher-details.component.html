@@ -68,6 +68,203 @@
     </div>
   </div>
 
+  <!-- ─── Edit Publisher Details Modal ───────────────────────── -->
+  <div *ngIf="isEditModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <button
+      type="button"
+      (click)="closeEditModal()"
+      [disabled]="updateLoading"
+      aria-label="Close edit publisher details"
+      class="absolute inset-0 bg-black/75 backdrop-blur-md"
+    ></button>
+    <div class="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0D0D19] shadow-2xl">
+      <div class="flex items-start justify-between border-b border-white/[0.06] px-6 py-5">
+        <div>
+          <h2 class="font-sora text-lg font-bold text-white">Edit Publisher Details</h2>
+          <p class="mt-1 text-xs text-zinc-400">Update the account, company, and contact information.</p>
+        </div>
+        <button type="button" (click)="closeEditModal()" [disabled]="updateLoading" class="rounded-lg p-1.5 text-zinc-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form (ngSubmit)="savePublisherDetails()" class="overflow-y-auto px-6 py-5">
+        <div *ngIf="editApiError" class="mb-5 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-xs text-red-200">
+          <svg class="mt-0.5 h-4 w-4 shrink-0 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          {{ editApiError }}
+        </div>
+
+        <section class="space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="flex h-7 w-7 items-center justify-center rounded-lg border border-[#7C3AED]/25 bg-[#7C3AED]/10 text-[#D2BBFF]">
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </div>
+            <h3 class="text-sm font-bold text-white">Account</h3>
+          </div>
+          <div>
+            <label for="publisher-primary-email" class="mb-1.5 block text-xs font-semibold text-zinc-300">Primary / Account Email</label>
+            <input id="publisher-primary-email" name="email" type="email" required [(ngModel)]="editForm.email" (ngModelChange)="onEditFormChange()" (blur)="editSubmitted = true; validateEditForm()" [disabled]="updateLoading" autocomplete="email"
+              class="w-full rounded-xl border bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-zinc-700 disabled:opacity-50"
+              [ngClass]="editErrors['email'] ? 'border-red-500/60 focus:ring-2 focus:ring-red-500/10' : 'border-white/[0.10] focus:border-[#7C3AED]/60 focus:ring-2 focus:ring-[#7C3AED]/10'" />
+            <p *ngIf="editErrors['email']" class="mt-1.5 text-xs text-red-400">{{ editErrors['email'] }}</p>
+          </div>
+        </section>
+
+        <section class="mt-6 border-t border-white/[0.06] pt-5">
+          <h3 class="mb-4 text-sm font-bold text-white">Company Details</h3>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="company-legal-name" class="mb-1.5 block text-xs font-semibold text-zinc-300">Legal Name</label>
+              <input id="company-legal-name" name="legalName" required [(ngModel)]="editForm.company.legalName" (ngModelChange)="onEditFormChange()" (blur)="editSubmitted = true; validateEditForm()" [disabled]="updateLoading" class="w-full rounded-xl border bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50" [ngClass]="editErrors['legalName'] ? 'border-red-500/60' : 'border-white/[0.10] focus:border-[#7C3AED]/60'" />
+              <p *ngIf="editErrors['legalName']" class="mt-1.5 text-xs text-red-400">{{ editErrors['legalName'] }}</p>
+            </div>
+            <div>
+              <label for="company-trading-name" class="mb-1.5 block text-xs font-semibold text-zinc-300">Trading Name</label>
+              <input id="company-trading-name" name="tradingName" required [(ngModel)]="editForm.company.tradingName" (ngModelChange)="onEditFormChange()" (blur)="editSubmitted = true; validateEditForm()" [disabled]="updateLoading" class="w-full rounded-xl border bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50" [ngClass]="editErrors['tradingName'] ? 'border-red-500/60' : 'border-white/[0.10] focus:border-[#7C3AED]/60'" />
+              <p *ngIf="editErrors['tradingName']" class="mt-1.5 text-xs text-red-400">{{ editErrors['tradingName'] }}</p>
+            </div>
+            <div>
+              <label for="company-registration" class="mb-1.5 block text-xs font-semibold text-zinc-300">Registration Number <span class="font-normal text-zinc-600">(optional)</span></label>
+              <input id="company-registration" name="registrationNumber" [(ngModel)]="editForm.company.registrationNumber" (ngModelChange)="onEditFormChange()" [disabled]="updateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#7C3AED]/60 disabled:opacity-50" />
+            </div>
+            <div>
+              <label for="company-tax-id" class="mb-1.5 block text-xs font-semibold text-zinc-300">Tax ID <span class="font-normal text-zinc-600">(optional)</span></label>
+              <input id="company-tax-id" name="taxId" [(ngModel)]="editForm.company.taxId" (ngModelChange)="onEditFormChange()" [disabled]="updateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#7C3AED]/60 disabled:opacity-50" />
+            </div>
+            <div>
+              <label for="company-country" class="mb-1.5 block text-xs font-semibold text-zinc-300">Country <span class="font-normal text-zinc-600">(optional)</span></label>
+              <input id="company-country" name="country" [(ngModel)]="editForm.company.country" (ngModelChange)="onEditFormChange()" [disabled]="updateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#7C3AED]/60 disabled:opacity-50" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="company-address" class="mb-1.5 block text-xs font-semibold text-zinc-300">Address <span class="font-normal text-zinc-600">(optional)</span></label>
+              <textarea id="company-address" name="address" rows="2" [(ngModel)]="editForm.company.address" (ngModelChange)="onEditFormChange()" [disabled]="updateLoading" class="w-full resize-none rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#7C3AED]/60 disabled:opacity-50"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-6 border-t border-white/[0.06] pt-5">
+          <h3 class="mb-4 text-sm font-bold text-white">Contact Person</h3>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="contact-name" class="mb-1.5 block text-xs font-semibold text-zinc-300">Contact Name</label>
+              <input id="contact-name" name="contactName" required [(ngModel)]="editForm.contact.name" (ngModelChange)="onEditFormChange()" (blur)="editSubmitted = true; validateEditForm()" [disabled]="updateLoading" class="w-full rounded-xl border bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50" [ngClass]="editErrors['contactName'] ? 'border-red-500/60' : 'border-white/[0.10] focus:border-[#7C3AED]/60'" />
+              <p *ngIf="editErrors['contactName']" class="mt-1.5 text-xs text-red-400">{{ editErrors['contactName'] }}</p>
+            </div>
+            <div>
+              <label for="contact-email" class="mb-1.5 block text-xs font-semibold text-zinc-300">Contact Email</label>
+              <input id="contact-email" name="contactEmail" type="email" required [(ngModel)]="editForm.contact.email" (ngModelChange)="onEditFormChange()" (blur)="editSubmitted = true; validateEditForm()" [disabled]="updateLoading" autocomplete="email" class="w-full rounded-xl border bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none disabled:opacity-50" [ngClass]="editErrors['contactEmail'] ? 'border-red-500/60' : 'border-white/[0.10] focus:border-[#7C3AED]/60'" />
+              <p *ngIf="editErrors['contactEmail']" class="mt-1.5 text-xs text-red-400">{{ editErrors['contactEmail'] }}</p>
+            </div>
+            <div>
+              <label for="contact-phone" class="mb-1.5 block text-xs font-semibold text-zinc-300">Contact Phone <span class="font-normal text-zinc-600">(optional)</span></label>
+              <input id="contact-phone" name="contactPhone" type="tel" [(ngModel)]="editForm.contact.phone" (ngModelChange)="onEditFormChange()" [disabled]="updateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#7C3AED]/60 disabled:opacity-50" />
+            </div>
+          </div>
+        </section>
+
+        <div class="mt-6 flex justify-end gap-3 border-t border-white/[0.06] pt-5">
+          <button type="button" (click)="closeEditModal()" [disabled]="updateLoading" class="rounded-xl px-4 py-2.5 text-xs font-bold text-zinc-400 hover:bg-white/[0.05] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">Cancel</button>
+          <button type="submit" [disabled]="updateLoading || !isEditFormValid()" class="inline-flex min-w-32 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-bold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] hover:bg-[#6D28D9] disabled:cursor-not-allowed disabled:opacity-50 transition-colors">
+            <svg *ngIf="updateLoading" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M12 2a10 10 0 018 6h-8z"></path></svg>
+            {{ updateLoading ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Edit Payment Details Modal ─────────────────────────── -->
+  <div *ngIf="isPaymentModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <button type="button" (click)="closePaymentModal()" [disabled]="paymentUpdateLoading" aria-label="Close payment details editor" class="absolute inset-0 bg-black/75 backdrop-blur-md"></button>
+    <div class="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-purple-500/25 bg-[#0D0D19] shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+      <div class="flex items-start justify-between border-b border-white/[0.06] px-6 py-5">
+        <div>
+          <h2 class="font-sora text-lg font-bold text-white">Edit Payment Details</h2>
+          <p class="mt-1 text-xs text-zinc-400">Securely update payout and bank-transfer information.</p>
+        </div>
+        <button type="button" (click)="closePaymentModal()" [disabled]="paymentUpdateLoading" class="rounded-lg p-1.5 text-zinc-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form (ngSubmit)="savePaymentDetails()" class="overflow-y-auto px-6 py-5">
+        <div *ngIf="paymentDetailsLoading" class="mb-5 flex items-center gap-2 rounded-xl border border-purple-500/20 bg-purple-500/5 px-3.5 py-2.5 text-xs text-purple-200">
+          <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M12 2a10 10 0 018 6h-8z"></path></svg>
+          Loading saved payment details…
+        </div>
+        <div *ngIf="paymentApiError" class="mb-5 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-xs text-red-200">
+          <svg class="mt-0.5 h-4 w-4 shrink-0 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          {{ paymentApiError }}
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label for="payment-account-type" class="mb-1.5 block text-xs font-semibold text-zinc-300">Account Type</label>
+            <select id="payment-account-type" name="paymentAccountType" [(ngModel)]="paymentForm.accountType" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50">
+              <option value="">Not specified</option>
+              <option value="Individual">Individual</option>
+              <option value="Business">Business</option>
+            </select>
+          </div>
+          <div>
+            <label for="payment-method" class="mb-1.5 block text-xs font-semibold text-zinc-300">Transfer Method</label>
+            <select id="payment-method" name="paymentMethod" [(ngModel)]="paymentForm.method" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50">
+              <option value="">Not specified</option>
+              <option value="Wire Transfer">Wire Transfer</option>
+              <option value="ACH">ACH</option>
+              <option value="SEPA">SEPA</option>
+              <option value="SWIFT">SWIFT</option>
+            </select>
+          </div>
+          <div>
+            <label for="payment-bank-name" class="mb-1.5 block text-xs font-semibold text-zinc-300">Bank Name</label>
+            <input id="payment-bank-name" name="paymentBankName" [(ngModel)]="paymentForm.bankName" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50" />
+          </div>
+          <div>
+            <label for="payment-account-holder" class="mb-1.5 block text-xs font-semibold text-zinc-300">Account Holder Name</label>
+            <input id="payment-account-holder" name="paymentAccountHolder" [(ngModel)]="paymentForm.accountHolder" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="payment-account-number" class="mb-1.5 block text-xs font-semibold text-zinc-300">Account Number / IBAN</label>
+            <input id="payment-account-number" name="paymentAccountNumber" [(ngModel)]="paymentForm.accountNumber" [disabled]="paymentUpdateLoading" [placeholder]="getPaymentAccountPlaceholder()" autocomplete="off" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm font-mono text-white outline-none placeholder:text-zinc-600 focus:border-purple-400/60 disabled:opacity-50" />
+            <p class="mt-1.5 text-[10px] text-zinc-600">Leave this blank to retain the current account number.</p>
+          </div>
+          <div>
+            <label for="payment-swift-code" class="mb-1.5 block text-xs font-semibold text-zinc-300">SWIFT / BIC Code</label>
+            <input id="payment-swift-code" name="paymentSwiftCode" [(ngModel)]="paymentForm.swiftCode" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-purple-400/60 disabled:opacity-50" />
+          </div>
+          <div>
+            <label for="payment-routing-number" class="mb-1.5 block text-xs font-semibold text-zinc-300">Routing Number</label>
+            <input id="payment-routing-number" name="paymentRoutingNumber" [(ngModel)]="paymentForm.routingNumber" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-purple-400/60 disabled:opacity-50" />
+          </div>
+          <div>
+            <label for="payment-currency" class="mb-1.5 block text-xs font-semibold text-zinc-300">Currency</label>
+            <select id="payment-currency" name="paymentCurrency" [(ngModel)]="paymentForm.currency" [disabled]="paymentUpdateLoading" class="w-full rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50">
+              <option value="">Not specified</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="GBP">GBP</option>
+              <option value="EGP">EGP</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="payment-bank-address" class="mb-1.5 block text-xs font-semibold text-zinc-300">Bank Address</label>
+            <textarea id="payment-bank-address" name="paymentBankAddress" rows="3" maxlength="500" [(ngModel)]="paymentForm.bankAddress" [disabled]="paymentUpdateLoading" class="w-full resize-none rounded-xl border border-white/[0.10] bg-[#090912] px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400/60 disabled:opacity-50"></textarea>
+            <p class="mt-1 text-right text-[10px] font-mono text-zinc-600">{{ paymentForm.bankAddress.length }}/500</p>
+          </div>
+        </div>
+
+        <div class="mt-6 flex justify-end gap-3 border-t border-white/[0.06] pt-5">
+          <button type="button" (click)="closePaymentModal()" [disabled]="paymentUpdateLoading" class="rounded-xl px-4 py-2.5 text-xs font-bold text-zinc-400 hover:bg-white/[0.05] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">Cancel</button>
+          <button type="submit" [disabled]="paymentUpdateLoading" class="inline-flex min-w-32 items-center justify-center gap-2 rounded-xl bg-purple-500 px-4 py-2.5 text-xs font-bold text-white shadow-[0_0_20px_rgba(168,85,247,0.28)] hover:bg-purple-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors">
+            <svg *ngIf="paymentUpdateLoading" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M12 2a10 10 0 018 6h-8z"></path></svg>
+            {{ paymentUpdateLoading ? 'Saving...' : 'Save Payment Details' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ─── Top Navigation & Breadcrumb ────────────────────────── -->
   <div class="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-white/[0.06]">
     <div class="flex items-center gap-2 text-xs font-mono">
@@ -200,6 +397,23 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
                 </svg>
               </div>
+              <div class="flex items-center gap-1.5 font-mono text-[11px] px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-zinc-300">
+                <svg class="w-3 h-3 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+                <span class="max-w-[220px] truncate">{{ publisher.email || '-' }}</span>
+                <button
+                  *ngIf="publisher.email"
+                  type="button"
+                  (click)="copyToClipboard(publisher.email, 'Account email')"
+                  title="Copy account email"
+                  class="text-zinc-500 hover:text-[#D2BBFF] transition-colors cursor-pointer"
+                >
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -207,6 +421,16 @@
 
         <!-- Right: Header Action Buttons -->
         <div class="flex items-center gap-3 shrink-0">
+
+          <button
+            type="button"
+            (click)="openEditModal()"
+            [disabled]="actionLoading"
+            class="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 text-[#D2BBFF] hover:bg-[#7C3AED]/20 hover:border-[#7C3AED]/60 text-xs font-bold tracking-wide transition-all cursor-pointer disabled:opacity-50"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.586-9.414a2 2 0 112.828 2.828L11.828 14.828 8 16l1.172-3.828 8.414-8.586z"/></svg>
+            Edit Details
+          </button>
 
           <!-- For Pending: Reject & Approve buttons -->
           <ng-container *ngIf="isPending(publisher.status)">
@@ -382,6 +606,28 @@
               </div>
             </div>
 
+            <!-- PRIMARY EMAIL -->
+            <div class="space-y-1">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-semibold block">PRIMARY EMAIL</span>
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-3.5 h-3.5 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+                <span class="text-sm text-zinc-200 truncate">{{ publisher.email || '-' }}</span>
+                <button
+                  *ngIf="publisher.email"
+                  type="button"
+                  (click)="copyToClipboard(publisher.email, 'Account email')"
+                  title="Copy account email"
+                  class="text-zinc-500 hover:text-white transition-colors cursor-pointer shrink-0"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
             <!-- COUNTRY -->
             <div class="space-y-1">
               <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-semibold block">COUNTRY</span>
@@ -528,7 +774,8 @@
           <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-purple-600/10 blur-2xl pointer-events-none"></div>
 
           <!-- Card Header -->
-          <div class="flex items-center gap-3 relative z-10">
+          <div class="flex items-center justify-between gap-3 relative z-10">
+            <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/25 flex items-center justify-center text-purple-300">
               <!-- Bank building icon -->
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -539,6 +786,10 @@
               <h2 class="text-base font-bold font-sora text-white">Payment Method</h2>
               <p class="text-[11px] text-purple-300/60 mt-0.5">Disbursement &amp; payout coordinates</p>
             </div>
+            </div>
+            <button type="button" (click)="openPaymentModal()" class="rounded-xl border border-purple-400/30 bg-purple-500/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-200 hover:bg-purple-500/20 hover:text-white transition-colors cursor-pointer whitespace-nowrap">
+              {{ publisher.payment ? 'Edit Payment Details' : 'Configure Payment' }}
+            </button>
           </div>
 
           <!-- Inner Bank Card -- has payment -->

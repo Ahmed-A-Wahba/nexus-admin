@@ -8,7 +8,7 @@ import {
   signal,
   inject
 } from '@angular/core';
-import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import ApexCharts from 'apexcharts';
 import { DashboardService } from '../../core/services/dashboard.service';
@@ -22,7 +22,7 @@ import {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, CurrencyPipe, DecimalPipe],
+  imports: [CommonModule, CurrencyPipe, DatePipe, DecimalPipe],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
@@ -32,6 +32,13 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('revenueChart', { static: false }) chartRef!: ElementRef;
 
   private chart: ApexCharts | null = null;
+  private pollingIntervalId?: ReturnType<typeof setInterval>;
+  private copiedUserResetTimeout?: ReturnType<typeof setTimeout>;
+  private readonly onVisibilityChange = (): void => {
+    if (!document.hidden) {
+      this.loadEvents();
+    }
+  };
 
   // Initial date calculation (YYYY-MM-DD local format)
   private getInitialDates(): { start: string; end: string } {
@@ -55,6 +62,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly startDate = signal<string>(this.getInitialDates().start);
   readonly endDate = signal<string>(this.getInitialDates().end);
 
+  // Real-time event filters use the local datetime input format and are converted to UTC for the API.
+  readonly eventsStartDate = signal<string>('');
+  readonly eventsEndDate = signal<string>('');
+
   // Angular Signals for reactive state
   readonly kpis = signal<DashboardKpis | null>(null);
   readonly chartData = signal<ChartPoint[]>([]);
@@ -62,12 +73,19 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly events = signal<DashboardEvent[]>([]);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly copiedUserId = signal<string | null>(null);
   readonly selectedTimeframe = signal<'day' | 'week' | 'month'>('week');
 
   readonly timeframes: Array<'day' | 'week' | 'month'> = ['day', 'week', 'month'];
 
   ngOnInit(): void {
     this.loadDashboardData();
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.pollingIntervalId = setInterval(() => {
+      if (!document.hidden) {
+        this.loadEvents();
+      }
+    }, 15_000);
   }
 
   ngAfterViewInit(): void {
@@ -76,6 +94,13 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.chart?.destroy();
+    if (this.pollingIntervalId) {
+      clearInterval(this.pollingIntervalId);
+    }
+    if (this.copiedUserResetTimeout) {
+      clearTimeout(this.copiedUserResetTimeout);
+    }
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   loadDashboardData(): void {
@@ -89,7 +114,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       kpisRes: this.dashboardService.getKpis(startDate, endDate),
       chartRes: this.dashboardService.getChart(startDate, endDate),
       publishersRes: this.dashboardService.getTopPublishers(startDate, endDate, 4),
-      eventsRes: this.dashboardService.getEvents(10)
+      eventsRes: this.getEventsRequest()
     }).subscribe({
       next: ({ kpisRes, chartRes, publishersRes, eventsRes }) => {
         this.kpis.set(kpisRes?.data ?? null);
@@ -129,6 +154,56 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.endDate.set(end);
       this.loadDashboardData();
     }
+  }
+
+  onEventsStartDateChange(startDate: string): void {
+    this.eventsStartDate.set(startDate);
+    this.loadEvents();
+  }
+
+  onEventsEndDateChange(endDate: string): void {
+    this.eventsEndDate.set(endDate);
+    this.loadEvents();
+  }
+
+  clearEventsDateFilter(): void {
+    this.eventsStartDate.set('');
+    this.eventsEndDate.set('');
+    this.loadEvents();
+  }
+
+  copyUserId(userId: string): void {
+    if (!userId) return;
+
+    navigator.clipboard.writeText(userId).then(() => {
+      this.copiedUserId.set(userId);
+      if (this.copiedUserResetTimeout) {
+        clearTimeout(this.copiedUserResetTimeout);
+      }
+      this.copiedUserResetTimeout = setTimeout(() => this.copiedUserId.set(null), 2_000);
+    });
+  }
+
+  private loadEvents(): void {
+    this.getEventsRequest().subscribe({
+      next: (eventsRes) => this.events.set(eventsRes?.data ?? []),
+      error: () => this.errorMessage.set('Failed to refresh real-time events. Please try again.')
+    });
+  }
+
+  private getEventsRequest() {
+    return this.dashboardService.getEvents(
+      10,
+      this.toUtcIso(this.eventsStartDate()),
+      this.toUtcIso(this.eventsEndDate())
+    );
+  }
+
+  private toUtcIso(dateTimeLocal: string): string | undefined {
+    if (!dateTimeLocal) return undefined;
+
+    const date = new Date(dateTimeLocal);
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
   }
 
   dismissError(): void {

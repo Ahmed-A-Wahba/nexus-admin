@@ -244,6 +244,7 @@
             <th class="py-3.5 px-5">Method</th>
             <th class="py-3.5 px-5">Scheduled Date</th>
             <th class="py-3.5 px-5">Status</th>
+            <th class="py-3.5 px-5">Proof</th>
             <th class="py-3.5 px-5 text-center">Actions</th>
           </tr>
         </thead>
@@ -290,9 +291,19 @@
 
               <!-- AMOUNT -->
               <td class="py-4 px-5 text-right">
-                <span class="text-sm font-bold text-white font-['Sora',_sans-serif]">
-                  {{ payout.amount | currency:'USD':'symbol':'1.2-2' }}
-                </span>
+                <ng-container *ngIf="hasAdjustedPaidAmount(payout); else standardAmount">
+                  <p class="text-sm font-bold text-emerald-400 font-['Sora',_sans-serif] whitespace-nowrap">
+                    {{ payout.paidAmount | currency:'USD':'symbol':'1.2-2' }}
+                  </p>
+                  <p class="mt-0.5 text-[10px] font-mono text-zinc-500 whitespace-nowrap">
+                    Due: {{ payout.amount | currency:'USD':'symbol':'1.2-2' }}
+                  </p>
+                </ng-container>
+                <ng-template #standardAmount>
+                  <span class="text-sm font-bold text-white font-['Sora',_sans-serif] whitespace-nowrap">
+                    {{ getDisplayedAmount(payout) | currency:'USD':'symbol':'1.2-2' }}
+                  </span>
+                </ng-template>
               </td>
 
               <!-- METHOD -->
@@ -319,16 +330,35 @@
                 </span>
               </td>
 
+              <!-- PROOF -->
+              <td class="py-4 px-5 whitespace-nowrap">
+                <ng-container *ngIf="isPaid(payout); else noProofForUnpaid">
+                  <a
+                    *ngIf="getProofUrl(payout.proofUrl) as proofUrl; else noProof"
+                    [href]="proofUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-1 text-[10px] font-bold font-mono uppercase tracking-wider text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-all"
+                  >
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3h7m0 0v7m0-7L10 14M5 5v14a2 2 0 002 2h14"/></svg>
+                    View Proof
+                  </a>
+                  <ng-template #noProof><span class="text-xs font-mono text-zinc-600">No proof</span></ng-template>
+                </ng-container>
+                <ng-template #noProofForUnpaid><span class="text-xs font-mono text-zinc-700">—</span></ng-template>
+              </td>
+
               <!-- ACTIONS -->
               <td class="py-4 px-5">
                 <div class="flex items-center justify-center gap-2">
 
-                  <!-- SCHEDULED: Approve button -->
+                  <!-- PENDING / SCHEDULED: Mark as Paid -->
                   <button
-                    *ngIf="payout.status === 'SCHEDULED'"
-                    class="px-2.5 py-1 rounded-lg border border-emerald-500/30 text-emerald-400 text-[10px] font-bold font-mono uppercase tracking-wider hover:bg-emerald-500/10 transition-all cursor-pointer whitespace-nowrap"
+                    *ngIf="isAwaitingPayment(payout)"
+                    (click)="openMarkAsPaidModal(payout)"
+                    class="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[10px] font-bold font-mono uppercase tracking-wider hover:bg-emerald-500/20 transition-all cursor-pointer whitespace-nowrap"
                   >
-                    Approve
+                    Mark as Paid
                   </button>
 
                   <!-- FAILED: Retry button -->
@@ -360,7 +390,7 @@
 
             <!-- ── Accordion Detail Row ── -->
             <tr *ngIf="payout.isExpanded" class="border-b border-white/[0.04]">
-              <td colspan="8" class="p-0">
+              <td colspan="9" class="p-0">
                 <div class="accordion-content bg-gradient-to-b from-[#0e1120] to-[#0a0c14] border-t border-[#7C3AED]/15 px-6 py-6">
 
                   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -486,7 +516,7 @@
 
           <!-- Empty state -->
           <tr *ngIf="data.payouts.length === 0">
-            <td colspan="8" class="py-20 text-center">
+            <td colspan="9" class="py-20 text-center">
               <div class="flex flex-col items-center gap-3">
                 <div class="w-14 h-14 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center text-zinc-700">
                   <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -534,6 +564,71 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- ─── Mark Payout as Paid Modal ─────────────────────────── -->
+  <div *ngIf="selectedPayout" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <button
+      type="button"
+      (click)="closeMarkAsPaidModal()"
+      [disabled]="isMarkingPaid"
+      aria-label="Close payment confirmation"
+      class="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm"
+    ></button>
+    <div class="relative z-10 w-full max-w-lg rounded-2xl border border-white/[0.10] bg-[#12151f] shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+      <div class="flex items-start justify-between border-b border-white/[0.06] px-6 py-5">
+        <div>
+          <h2 class="font-['Sora',_sans-serif] text-lg font-extrabold text-white">Mark Payout as Paid</h2>
+          <p class="mt-1 text-xs text-zinc-500">Confirm the payment sent to {{ selectedPayout.publisherName }}.</p>
+        </div>
+        <button type="button" (click)="closeMarkAsPaidModal()" [disabled]="isMarkingPaid" class="rounded-lg p-1.5 text-zinc-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form (ngSubmit)="submitMarkAsPaid()" class="space-y-5 px-6 py-5">
+        <div class="rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/5 px-4 py-3">
+          <span class="block text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">Due Amount</span>
+          <span class="mt-1 block font-['Sora',_sans-serif] text-xl font-extrabold text-[#D2BBFF]">{{ selectedPayout.amount | currency:'USD':'symbol':'1.2-2' }}</span>
+        </div>
+
+        <div>
+          <label for="actual-paid-amount" class="mb-1.5 block text-xs font-bold text-zinc-300">Actual Paid Amount</label>
+          <input id="actual-paid-amount" name="actualPaidAmount" type="number" min="0.01" step="0.01" [(ngModel)]="actualPaidAmount" (input)="paidAmountError = null" [disabled]="isMarkingPaid"
+            class="w-full rounded-xl border border-[#2a2d3d] bg-[#0a0c14] px-3.5 py-2.5 text-sm font-mono text-white outline-none transition-colors placeholder:text-zinc-700 focus:border-[#7C3AED]/60 focus:ring-2 focus:ring-[#7C3AED]/10 disabled:opacity-50" />
+          <p *ngIf="paidAmountError" class="mt-1.5 text-xs text-red-400">{{ paidAmountError }}</p>
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-xs font-bold text-zinc-300">Payment Proof <span class="font-normal text-zinc-600">(optional)</span></label>
+          <input #proofFileInput id="payment-proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" (change)="onProofFileChange($event)" [disabled]="isMarkingPaid" class="sr-only" />
+          <label *ngIf="!proofFile" for="payment-proof" class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] px-4 py-4 text-xs text-zinc-400 hover:border-[#7C3AED]/50 hover:bg-[#7C3AED]/5 hover:text-[#D2BBFF] transition-colors">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.904A5.002 5.002 0 0115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3"/></svg>
+            Upload JPG, PNG, WEBP, or PDF (max 5MB)
+          </label>
+          <div *ngIf="proofFile" class="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5">
+            <span class="truncate pr-3 text-xs font-mono text-emerald-300">{{ proofFile.name }}</span>
+            <button type="button" (click)="removeProofFile()" [disabled]="isMarkingPaid" class="text-xs font-semibold text-zinc-400 hover:text-red-400 transition-colors cursor-pointer">Remove</button>
+          </div>
+          <p *ngIf="proofFileError" class="mt-1.5 text-xs text-red-400">{{ proofFileError }}</p>
+        </div>
+
+        <div>
+          <label for="payout-notes" class="mb-1.5 block text-xs font-bold text-zinc-300">Notes <span class="font-normal text-zinc-600">(optional)</span></label>
+          <textarea id="payout-notes" name="notes" [(ngModel)]="notes" maxlength="500" rows="3" [disabled]="isMarkingPaid" placeholder="e.g. bank transfer reference number"
+            class="w-full resize-none rounded-xl border border-[#2a2d3d] bg-[#0a0c14] px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-zinc-700 focus:border-[#7C3AED]/60 focus:ring-2 focus:ring-[#7C3AED]/10 disabled:opacity-50"></textarea>
+          <p class="mt-1 text-right text-[10px] font-mono text-zinc-600">{{ notes.length }}/500</p>
+        </div>
+
+        <div class="flex justify-end gap-3 border-t border-white/[0.06] pt-5">
+          <button type="button" (click)="closeMarkAsPaidModal()" [disabled]="isMarkingPaid" class="rounded-xl px-4 py-2.5 text-xs font-bold text-zinc-400 hover:bg-white/[0.05] hover:text-white disabled:opacity-40 transition-colors cursor-pointer">Cancel</button>
+          <button type="submit" [disabled]="isMarkingPaid" class="inline-flex min-w-32 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-[#07120e] shadow-[0_0_20px_rgba(52,211,153,0.22)] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60 transition-colors">
+            <svg *ngIf="isMarkingPaid" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M12 2a10 10 0 018 6h-8z"></path></svg>
+            {{ isMarkingPaid ? 'Saving...' : 'Confirm Payment' }}
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 
 </div>

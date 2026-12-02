@@ -8,9 +8,11 @@ import {
   PublisherStatus,
   GetPublishersResponse,
   PublisherDetailsResponse,
+  UpdatePublisherRequest,
   PublisherRevenueStatsResponse,
   OfferPerformanceResponse,
-  PaymentDetailsResponse
+  PaymentDetailsResponse,
+  UpdatePublisherPaymentRequest
 } from '../models/publisher.model';
 
 const MOCK_PUBLISHERS: PublisherItem[] = [
@@ -216,6 +218,7 @@ export class PublisherService {
               publisherId: raw.publisherId ?? publisherId,
               tradingName: raw.tradingName ?? raw.companyName ?? raw.name ?? '',
               legalName: raw.legalName ?? raw.companyName ?? raw.tradingName ?? '',
+              email: raw.email ?? raw.Email ?? '',
               logoUrl: raw.logoUrl,
               status: raw.status ?? PublisherStatus.Active,
               company: {
@@ -253,6 +256,26 @@ export class PublisherService {
           error: {
             code: 'HTTP_ERROR',
             description: err?.error?.detail || err?.message || 'Failed to load publisher details.'
+          }
+        })
+      )
+    );
+  }
+
+  updatePublisher(publisherId: string, payload: UpdatePublisherRequest): Observable<ApiResult<unknown>> {
+    return this.apiService.put<any>(`/admin/publishers/${publisherId}`, payload).pipe(
+      map((response) => {
+        if (response?.isSuccess !== undefined) {
+          return response as ApiResult<unknown>;
+        }
+        return { isSuccess: true, data: response?.data ?? response };
+      }),
+      catchError((err) =>
+        of({
+          isSuccess: false,
+          error: {
+            code: err?.status === 409 ? 'CONFLICT' : 'HTTP_ERROR',
+            description: err?.error?.detail || err?.error?.message || err?.message || 'Failed to update publisher details.'
           }
         })
       )
@@ -507,6 +530,27 @@ export class PublisherService {
           })
         )
       );
+  }
+
+  updatePublisherPaymentDetails(
+    publisherId: string,
+    payload: UpdatePublisherPaymentRequest
+  ): Observable<ApiResult<unknown>> {
+    return this.apiService.put<any>(`/admin/publishers/${publisherId}/payment-details`, payload).pipe(
+      map((response) => {
+        if (response?.isSuccess !== undefined) {
+          return response as ApiResult<unknown>;
+        }
+        return { isSuccess: true, data: response?.data ?? response };
+      }),
+      catchError((err) => of({
+        isSuccess: false,
+        error: {
+          code: 'HTTP_ERROR',
+          description: err?.error?.detail || err?.error?.message || err?.message || 'Failed to update payment details.'
+        }
+      }))
+    );
   }
 
   private getMockResult(

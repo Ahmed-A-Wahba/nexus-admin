@@ -48,8 +48,15 @@ export class DashboardService {
     );
   }
 
-  getEvents(limit: number = 10): Observable<ApiResult<DashboardEvent[]>> {
-    const params = new HttpParams().set('Limit', limit.toString());
+  getEvents(limit: number = 10, startDate?: string, endDate?: string): Observable<ApiResult<DashboardEvent[]>> {
+    let params = new HttpParams().set('limit', limit.toString());
+
+    if (startDate) {
+      params = params.set('startDate', startDate);
+    }
+    if (endDate) {
+      params = params.set('endDate', endDate);
+    }
 
     return this.apiService.get<any>('/admin/dashboard/events', params).pipe(
       map((res) => this.normalizeResponse<DashboardEvent[]>(res))

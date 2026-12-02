@@ -277,11 +277,38 @@
     <!-- Real-time Events Table -->
     <div class="bg-[#1A1A27]/90 border border-white/[0.08] rounded-2xl overflow-hidden">
       <!-- Header -->
-      <div class="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
+      <div class="flex flex-col gap-3 px-6 py-4 border-b border-white/[0.06] xl:flex-row xl:items-center xl:justify-between">
         <h2 class="text-base font-bold font-sora text-[#E3E0F2]">Real-time Events</h2>
-        <div class="flex items-center gap-2 text-xs text-emerald-400 font-medium">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span>Live Updates Active</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#13131F]/70 px-3 py-1.5 text-xs shadow-inner">
+            <span class="text-zinc-500 font-medium">From</span>
+            <input
+              type="datetime-local"
+              [value]="eventsStartDate()"
+              (change)="onEventsStartDateChange($any($event.target).value)"
+              aria-label="Events start date"
+              class="min-w-0 bg-transparent text-zinc-200 font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+            />
+            <span class="text-zinc-500 font-medium">To</span>
+            <input
+              type="datetime-local"
+              [value]="eventsEndDate()"
+              (change)="onEventsEndDateChange($any($event.target).value)"
+              aria-label="Events end date"
+              class="min-w-0 bg-transparent text-zinc-200 font-mono focus:outline-none cursor-pointer [color-scheme:dark]"
+            />
+            @if (eventsStartDate() || eventsEndDate()) {
+              <button
+                type="button"
+                (click)="clearEventsDateFilter()"
+                class="rounded-md px-1.5 py-0.5 text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              >Clear</button>
+            }
+          </div>
+          <div class="flex items-center gap-2 text-xs text-emerald-400 font-medium whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Live Updates Active</span>
+          </div>
         </div>
       </div>
       <!-- Table -->
@@ -292,20 +319,37 @@
               <th class="py-3 px-4">Time</th>
               <th class="py-3 px-4">Event Type</th>
               <th class="py-3 px-4">Offer</th>
+              <th class="py-3 px-4">User</th>
               <th class="py-3 px-4">Publisher</th>
-              <th class="py-3 px-4">Payout</th>
+              <th class="py-3 px-4">Publisher Payout</th>
+              <th class="py-3 px-4">Profit</th>
               <th class="py-3 px-4">Status</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-white/[0.04] text-xs">
-            @for (evt of events(); track $index) {
+            @for (evt of events(); track evt.time + evt.userId + evt.publisherId) {
               <tr class="hover:bg-white/[0.025] transition-colors">
-                <td class="py-3 px-4 text-zinc-500 font-mono whitespace-nowrap">{{ evt.time }}</td>
+                <td class="py-3 px-4 text-zinc-500 font-mono whitespace-nowrap">{{ evt.time | date:'MMM d, y, hh:mm a' }}</td>
                 <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">{{ evt.eventType }}</td>
                 <td class="py-3 px-4 text-zinc-300 max-w-[220px] truncate whitespace-nowrap">{{ evt.offer }}</td>
-                <td class="py-3 px-4 text-zinc-400 whitespace-nowrap">{{ evt.publisher }}</td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <button
+                    type="button"
+                    (click)="copyUserId(evt.userId)"
+                    [title]="copiedUserId() === evt.userId ? 'User ID copied' : 'Copy user ID'"
+                    class="font-mono text-[#D2BBFF] hover:text-white hover:underline transition-colors cursor-pointer"
+                  >{{ copiedUserId() === evt.userId ? 'Copied!' : evt.userDisplayId }}</button>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <a [href]="'/publishers/' + evt.publisherId" class="text-zinc-300 hover:text-[#D2BBFF] hover:underline transition-colors">
+                    {{ evt.publisher }}
+                  </a>
+                </td>
                 <td class="py-3 px-4 font-mono font-bold text-[#D2BBFF] whitespace-nowrap">
-                  {{ evt.payout | currency:'USD':'symbol':'1.2-2' }}
+                  {{ evt.publisherPayout | currency:'USD':'symbol':'1.2-2' }}
+                </td>
+                <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" [ngClass]="evt.profit > 0 ? 'text-emerald-400' : evt.profit < 0 ? 'text-red-400' : 'text-zinc-400'">
+                  {{ evt.profit | currency:'USD':'symbol':'1.2-2' }}
                 </td>
                 <td class="py-3 px-4 whitespace-nowrap">
                   <span
@@ -316,7 +360,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="py-8 text-center text-xs text-zinc-500 font-mono">
+                <td colspan="8" class="py-8 text-center text-xs text-zinc-500 font-mono">
                   <div class="flex flex-col items-center justify-center space-y-2">
                     <svg class="w-8 h-8 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>

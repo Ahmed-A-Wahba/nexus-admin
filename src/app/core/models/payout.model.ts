@@ -22,6 +22,8 @@ export interface PayoutItem {
   publisherCompany: string;
   period: string;
   amount: number;
+  paidAmount: number | null;
+  proofUrl: string | null;
   paymentMethod: string;
   scheduledDate: string;
   status: 'SCHEDULED' | 'PAID' | 'FAILED' | string;

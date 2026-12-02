@@ -30,7 +30,11 @@ export interface DashboardEvent {
   time: string;
   eventType: string;
   offer: string;
+  userId: string;
+  userDisplayId: string;
+  publisherId: string;
   publisher: string;
-  payout: number;
+  publisherPayout: number;
+  profit: number;
   status: string;
 }

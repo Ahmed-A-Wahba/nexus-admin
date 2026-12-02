@@ -23,6 +23,8 @@ export interface PublisherDetailsResponse {
   publisherId: string;
   tradingName: string;
   legalName: string;
+  /** Primary account/company email, distinct from the contact person's email. */
+  email: string;
   logoUrl?: string;
   status: PublisherStatus | number | string; // 0 = PendingApproval, 1 = Active, 2 = Disabled
   company: CompanyDetails;
@@ -46,12 +48,41 @@ export interface ContactPerson {
   avatarUrl?: string;
 }
 
+export interface UpdatePublisherRequest {
+  email: string;
+  company: {
+    legalName: string;
+    tradingName: string;
+    registrationNumber?: string | null;
+    taxId?: string | null;
+    country?: string | null;
+    address?: string | null;
+  };
+  contact: {
+    name: string;
+    email: string;
+    phone?: string | null;
+  };
+}
+
 export interface PaymentMethod {
   type: string;
   bankName?: string;
   accountNumberMasked?: string;
   accountNumber?: string;
   swiftCode?: string;
+}
+
+export interface UpdatePublisherPaymentRequest {
+  accountType?: string | null;
+  method?: string | null;
+  bankName?: string | null;
+  accountHolder?: string | null;
+  accountNumber?: string | null;
+  swiftCode?: string | null;
+  routingNumber?: string | null;
+  currency?: string | null;
+  bankAddress?: string | null;
 }
 
 export interface GetPublishersResponse {

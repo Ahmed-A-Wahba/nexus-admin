@@ -66,12 +66,15 @@ export class PayoutService {
             totalCount: Number(raw?.totalCount ?? raw?.TotalCount ?? 0),
             payouts: Array.isArray(payouts) ? payouts.map((p: any): PayoutItem => {
               const b = p.breakdown ?? p.Breakdown ?? {};
+              const rawPaidAmount = p.paidAmount ?? p.PaidAmount;
               return {
                 payoutId: p.payoutId ?? p.PayoutId ?? '',
                 publisherName: p.publisherName ?? p.PublisherName ?? '',
                 publisherCompany: p.publisherCompany ?? p.PublisherCompany ?? '',
                 period: p.period ?? p.Period ?? '',
                 amount: Number(p.amount ?? p.Amount ?? 0),
+                paidAmount: rawPaidAmount === null || rawPaidAmount === undefined ? null : Number(rawPaidAmount),
+                proofUrl: p.proofUrl ?? p.ProofUrl ?? null,
                 paymentMethod: p.paymentMethod ?? p.PaymentMethod ?? '',
                 scheduledDate: p.scheduledDate ?? p.ScheduledDate ?? '',
                 status: (p.status ?? p.Status ?? 'SCHEDULED').toUpperCase(),
@@ -92,6 +95,37 @@ export class PayoutService {
       catchError((err) => of({
         isSuccess: false,
         error: { code: 'HTTP_ERROR', description: err?.error?.detail || err?.message || 'Failed to load payouts.' }
+      }))
+    );
+  }
+
+  // ── PATCH /admin/payouts/:id/pay ─────────────────────────────
+  markAsPaid(
+    payoutId: string,
+    payload: { paidAmount?: number | null; proofFile?: File | null; notes?: string | null }
+  ): Observable<ApiResult<unknown>> {
+    const formData = new FormData();
+
+    if (payload.paidAmount !== undefined && payload.paidAmount !== null) {
+      formData.append('PaidAmount', payload.paidAmount.toString());
+    }
+    if (payload.proofFile) {
+      formData.append('ProofFile', payload.proofFile);
+    }
+    if (payload.notes?.trim()) {
+      formData.append('Notes', payload.notes.trim());
+    }
+
+    return this.api.patch<any>(`/admin/payouts/${payoutId}/pay`, formData).pipe(
+      map((response) => {
+        if (response?.isSuccess !== undefined) {
+          return response as ApiResult<unknown>;
+        }
+        return { isSuccess: true, data: response?.data ?? response?.value ?? response };
+      }),
+      catchError((err) => of({
+        isSuccess: false,
+        error: { code: 'HTTP_ERROR', description: err?.error?.detail || err?.message || 'Failed to mark payout as paid.' }
       }))
     );
   }

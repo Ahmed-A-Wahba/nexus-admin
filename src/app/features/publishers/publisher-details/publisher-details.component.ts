@@ -11,7 +11,9 @@ import {
   RevenueChartDataPoint,
   TransferRecordDto,
   OfferPerformanceResponse,
-  OfferPerformanceItemDto
+  OfferPerformanceItemDto,
+  UpdatePublisherRequest,
+  UpdatePublisherPaymentRequest
 } from '../../../core/models/publisher.model';
 
 @Component({
@@ -62,6 +64,46 @@ export class PublisherDetailsComponent implements OnInit, OnDestroy {
   toastMessage: { text: string; type: 'success' | 'error' } | null = null;
   private toastTimeout?: ReturnType<typeof setTimeout>;
 
+  // Edit publisher details
+  isEditModalOpen = false;
+  updateLoading = false;
+  editSubmitted = false;
+  editApiError: string | null = null;
+  editErrors: Record<string, string> = {};
+  editForm = {
+    email: '',
+    company: {
+      legalName: '',
+      tradingName: '',
+      registrationNumber: '',
+      taxId: '',
+      country: '',
+      address: ''
+    },
+    contact: {
+      name: '',
+      email: '',
+      phone: ''
+    }
+  };
+
+  // Edit payment details
+  isPaymentModalOpen = false;
+  paymentDetailsLoading = false;
+  paymentUpdateLoading = false;
+  paymentApiError: string | null = null;
+  paymentForm = {
+    accountType: '',
+    method: '',
+    bankName: '',
+    accountHolder: '',
+    accountNumber: '',
+    swiftCode: '',
+    routingNumber: '',
+    currency: '',
+    bankAddress: ''
+  };
+
   // Confirm Dialog
   confirmDialog: {
     action: 'approve' | 'reject';
@@ -107,6 +149,215 @@ export class PublisherDetailsComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Failed to load publisher details. Please try again.';
       }
     });
+  }
+
+  openEditModal(): void {
+    if (!this.publisher) return;
+    const publisher = this.publisher;
+    this.editForm = {
+      email: publisher.email ?? '',
+      company: {
+        legalName: publisher.company.legalName ?? publisher.legalName ?? '',
+        tradingName: publisher.company.tradingName ?? publisher.tradingName ?? '',
+        registrationNumber: publisher.company.registrationNumber ?? '',
+        taxId: publisher.company.taxId ?? '',
+        country: publisher.company.country ?? '',
+        address: publisher.company.address ?? ''
+      },
+      contact: {
+        name: publisher.contact.name ?? '',
+        email: publisher.contact.email ?? '',
+        phone: publisher.contact.phone ?? ''
+      }
+    };
+    this.editSubmitted = false;
+    this.editErrors = {};
+    this.editApiError = null;
+    this.isEditModalOpen = true;
+  }
+
+  closeEditModal(): void {
+    if (this.updateLoading) return;
+    this.isEditModalOpen = false;
+    this.editApiError = null;
+  }
+
+  onEditFormChange(): void {
+    this.editApiError = null;
+    if (this.editSubmitted) {
+      this.validateEditForm();
+    }
+  }
+
+  isEditFormValid(): boolean {
+    const { email, company, contact } = this.editForm;
+    return this.isRequired(email) && this.isEmail(email)
+      && this.isRequired(company.legalName)
+      && this.isRequired(company.tradingName)
+      && this.isRequired(contact.name)
+      && this.isRequired(contact.email)
+      && this.isEmail(contact.email);
+  }
+
+  savePublisherDetails(): void {
+    if (!this.publisher || this.updateLoading) return;
+
+    this.editSubmitted = true;
+    if (!this.validateEditForm()) return;
+
+    const payload: UpdatePublisherRequest = {
+      email: this.editForm.email.trim(),
+      company: {
+        legalName: this.editForm.company.legalName.trim(),
+        tradingName: this.editForm.company.tradingName.trim(),
+        registrationNumber: this.toNullIfEmpty(this.editForm.company.registrationNumber),
+        taxId: this.toNullIfEmpty(this.editForm.company.taxId),
+        country: this.toNullIfEmpty(this.editForm.company.country),
+        address: this.toNullIfEmpty(this.editForm.company.address)
+      },
+      contact: {
+        name: this.editForm.contact.name.trim(),
+        email: this.editForm.contact.email.trim(),
+        phone: this.toNullIfEmpty(this.editForm.contact.phone)
+      }
+    };
+
+    this.updateLoading = true;
+    this.editApiError = null;
+    this.publisherService.updatePublisher(this.publisher.publisherId, payload).subscribe({
+      next: (res) => {
+        this.updateLoading = false;
+        if (res.isSuccess) {
+          this.isEditModalOpen = false;
+          this.loadPublisher(this.publisherId);
+          this.showToast('Publisher details updated successfully.', 'success');
+          return;
+        }
+        this.editApiError = res.error?.code === 'CONFLICT'
+          ? 'This primary email is already used by another publisher.'
+          : (res.error?.description || 'Failed to update publisher details.');
+      },
+      error: () => {
+        this.updateLoading = false;
+        this.editApiError = 'Failed to update publisher details. Please try again.';
+      }
+    });
+  }
+
+  validateEditForm(): boolean {
+    const errors: Record<string, string> = {};
+    if (!this.isRequired(this.editForm.email)) errors['email'] = 'Primary email is required.';
+    else if (!this.isEmail(this.editForm.email)) errors['email'] = 'Enter a valid primary email.';
+    if (!this.isRequired(this.editForm.company.legalName)) errors['legalName'] = 'Legal name is required.';
+    if (!this.isRequired(this.editForm.company.tradingName)) errors['tradingName'] = 'Trading name is required.';
+    if (!this.isRequired(this.editForm.contact.name)) errors['contactName'] = 'Contact name is required.';
+    if (!this.isRequired(this.editForm.contact.email)) errors['contactEmail'] = 'Contact email is required.';
+    else if (!this.isEmail(this.editForm.contact.email)) errors['contactEmail'] = 'Enter a valid contact email.';
+    this.editErrors = errors;
+    return Object.keys(errors).length === 0;
+  }
+
+  private isRequired(value: string): boolean {
+    return !!value?.trim();
+  }
+
+  private isEmail(value: string): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  }
+
+  private toNullIfEmpty(value: string): string | null {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : null;
+  }
+
+  openPaymentModal(): void {
+    if (!this.publisher) return;
+
+    const payment = this.publisher.payment;
+    this.paymentForm = {
+      accountType: '',
+      method: payment?.type ?? '',
+      bankName: payment?.bankName ?? '',
+      accountHolder: '',
+      accountNumber: '',
+      swiftCode: payment?.swiftCode ?? '',
+      routingNumber: '',
+      currency: '',
+      bankAddress: ''
+    };
+    this.paymentApiError = null;
+    this.isPaymentModalOpen = true;
+    this.paymentDetailsLoading = true;
+
+    this.publisherService.getPaymentDetails(this.publisherId).subscribe({
+      next: (res) => {
+        this.paymentDetailsLoading = false;
+        if (!res.isSuccess || !res.data) return;
+
+        const details = res.data;
+        this.paymentForm = {
+          accountType: details.accountType ?? '',
+          method: details.method ?? payment?.type ?? '',
+          bankName: details.bankName ?? payment?.bankName ?? '',
+          accountHolder: details.accountHolder ?? '',
+          accountNumber: '',
+          swiftCode: details.swiftCode ?? payment?.swiftCode ?? '',
+          routingNumber: details.routingNumber ?? '',
+          currency: details.currency ?? '',
+          bankAddress: details.bankAddress ?? ''
+        };
+      },
+      error: () => {
+        // The modal remains usable with the summary data or blank values.
+        this.paymentDetailsLoading = false;
+      }
+    });
+  }
+
+  closePaymentModal(): void {
+    if (this.paymentUpdateLoading) return;
+    this.isPaymentModalOpen = false;
+    this.paymentApiError = null;
+  }
+
+  savePaymentDetails(): void {
+    if (!this.publisher || this.paymentUpdateLoading) return;
+
+    const payload: UpdatePublisherPaymentRequest = {
+      accountType: this.toNullIfEmpty(this.paymentForm.accountType),
+      method: this.toNullIfEmpty(this.paymentForm.method),
+      bankName: this.toNullIfEmpty(this.paymentForm.bankName),
+      accountHolder: this.toNullIfEmpty(this.paymentForm.accountHolder),
+      accountNumber: this.toNullIfEmpty(this.paymentForm.accountNumber),
+      swiftCode: this.toNullIfEmpty(this.paymentForm.swiftCode),
+      routingNumber: this.toNullIfEmpty(this.paymentForm.routingNumber),
+      currency: this.toNullIfEmpty(this.paymentForm.currency),
+      bankAddress: this.toNullIfEmpty(this.paymentForm.bankAddress)
+    };
+
+    this.paymentUpdateLoading = true;
+    this.paymentApiError = null;
+    this.publisherService.updatePublisherPaymentDetails(this.publisher.publisherId, payload).subscribe({
+      next: (res) => {
+        this.paymentUpdateLoading = false;
+        if (res.isSuccess) {
+          this.isPaymentModalOpen = false;
+          this.loadPublisher(this.publisherId);
+          this.showToast('Payment details updated successfully.', 'success');
+          return;
+        }
+        this.paymentApiError = res.error?.description || 'Failed to update payment details.';
+      },
+      error: () => {
+        this.paymentUpdateLoading = false;
+        this.paymentApiError = 'Failed to update payment details. Please try again.';
+      }
+    });
+  }
+
+  getPaymentAccountPlaceholder(): string {
+    const maskedAccountNumber = this.publisher?.payment?.accountNumberMasked;
+    return maskedAccountNumber ? `Leave blank to keep ${maskedAccountNumber}` : 'Enter account number or IBAN';
   }
 
   // ─────────────────────────────────────────────────────────────

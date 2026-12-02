@@ -1,9 +1,10 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { PayoutService } from '../../core/services/payout.service';
 import { PayoutStats, PayoutItem, PagedPayoutsResponse } from '../../core/models/payout.model';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-payouts',
@@ -14,6 +15,8 @@ import { PayoutStats, PayoutItem, PagedPayoutsResponse } from '../../core/models
 })
 export class PayoutsComponent implements OnInit, OnDestroy {
   private readonly payoutService = inject(PayoutService);
+
+  @ViewChild('proofFileInput') proofFileInput?: ElementRef<HTMLInputElement>;
 
   // ── Stats ─────────────────────────────────────────────────────
   stats: PayoutStats | null = null;
@@ -33,6 +36,7 @@ export class PayoutsComponent implements OnInit, OnDestroy {
 
   readonly statusOptions = [
     { value: 'all', label: 'All Statuses' },
+    { value: 'PENDING', label: 'Pending' },
     { value: 'SCHEDULED', label: 'Scheduled' },
     { value: 'PAID', label: 'Paid' },
     { value: 'FAILED', label: 'Failed' }
@@ -46,6 +50,17 @@ export class PayoutsComponent implements OnInit, OnDestroy {
   toastMessage: { text: string; type: 'success' | 'error' } | null = null;
   private toastTimeout?: ReturnType<typeof setTimeout>;
   private subs: Subscription[] = [];
+
+  // ── Mark as Paid modal ───────────────────────────────────────
+  selectedPayout: PayoutItem | null = null;
+  actualPaidAmount: number | null = null;
+  proofFile: File | null = null;
+  notes = '';
+  proofFileError: string | null = null;
+  paidAmountError: string | null = null;
+  isMarkingPaid = false;
+  readonly maxProofFileSize = 5 * 1024 * 1024;
+  readonly allowedProofExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
 
   ngOnInit(): void {
     this.loadStats();
@@ -123,6 +138,90 @@ export class PayoutsComponent implements OnInit, OnDestroy {
     this.loadPayouts(true);
   }
 
+  // ── Mark as Paid ─────────────────────────────────────────────
+  openMarkAsPaidModal(payout: PayoutItem): void {
+    this.selectedPayout = payout;
+    this.actualPaidAmount = payout.amount;
+    this.proofFile = null;
+    this.notes = '';
+    this.proofFileError = null;
+    this.paidAmountError = null;
+  }
+
+  closeMarkAsPaidModal(): void {
+    if (this.isMarkingPaid) return;
+    this.selectedPayout = null;
+    this.proofFile = null;
+    this.proofFileError = null;
+    this.paidAmountError = null;
+    if (this.proofFileInput) {
+      this.proofFileInput.nativeElement.value = '';
+    }
+  }
+
+  onProofFileChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.proofFile = null;
+    this.proofFileError = null;
+
+    if (!file) return;
+
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!extension || !this.allowedProofExtensions.includes(extension)) {
+      this.proofFileError = 'Accepted formats: JPG, JPEG, PNG, WEBP, or PDF.';
+      input.value = '';
+      return;
+    }
+    if (file.size > this.maxProofFileSize) {
+      this.proofFileError = 'Proof file must be 5MB or smaller.';
+      input.value = '';
+      return;
+    }
+
+    this.proofFile = file;
+  }
+
+  removeProofFile(): void {
+    this.proofFile = null;
+    this.proofFileError = null;
+    if (this.proofFileInput) {
+      this.proofFileInput.nativeElement.value = '';
+    }
+  }
+
+  submitMarkAsPaid(): void {
+    if (!this.selectedPayout || this.isMarkingPaid) return;
+
+    const paidAmount = Number(this.actualPaidAmount);
+    this.paidAmountError = paidAmount > 0 ? null : 'Actual paid amount must be greater than 0.';
+    if (this.paidAmountError || this.proofFileError) return;
+
+    this.isMarkingPaid = true;
+    const sub = this.payoutService.markAsPaid(this.selectedPayout.payoutId, {
+      paidAmount,
+      proofFile: this.proofFile,
+      notes: this.notes || null
+    }).subscribe({
+      next: (res) => {
+        this.isMarkingPaid = false;
+        if (res.isSuccess) {
+          this.closeMarkAsPaidModal();
+          this.showToast('Payout marked as paid successfully.');
+          this.loadPayouts(true);
+          this.loadStats();
+          return;
+        }
+        this.showToast(res.error?.description || 'Failed to mark payout as paid.', 'error');
+      },
+      error: () => {
+        this.isMarkingPaid = false;
+        this.showToast('Failed to mark payout as paid. Please try again.', 'error');
+      }
+    });
+    this.subs.push(sub);
+  }
+
   // ── Accordion ─────────────────────────────────────────────────
   toggleExpand(payout: PayoutItem): void {
     payout.isExpanded = !payout.isExpanded;
@@ -176,6 +275,7 @@ export class PayoutsComponent implements OnInit, OnDestroy {
   statusClass(status: string): string {
     switch (status?.toUpperCase()) {
       case 'PAID':      return 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+      case 'PENDING':
       case 'SCHEDULED': return 'bg-amber-500/10 text-amber-400 border border-amber-500/20';
       case 'FAILED':    return 'bg-red-500/10 text-red-400 border border-red-500/20';
       default:          return 'bg-zinc-700/40 text-zinc-400 border border-zinc-600/30';
@@ -185,6 +285,7 @@ export class PayoutsComponent implements OnInit, OnDestroy {
   statusDot(status: string): string {
     switch (status?.toUpperCase()) {
       case 'PAID':      return 'bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.8)]';
+      case 'PENDING':
       case 'SCHEDULED': return 'bg-amber-400';
       case 'FAILED':    return 'bg-red-400';
       default:          return 'bg-zinc-500';
@@ -200,6 +301,30 @@ export class PayoutsComponent implements OnInit, OnDestroy {
 
   publisherInitial(name: string): string {
     return name ? name.charAt(0).toUpperCase() : '?';
+  }
+
+  isAwaitingPayment(payout: PayoutItem): boolean {
+    const status = payout.status?.toUpperCase();
+    return status === 'PENDING' || status === 'SCHEDULED';
+  }
+
+  isPaid(payout: PayoutItem): boolean {
+    return payout.status?.toUpperCase() === 'PAID';
+  }
+
+  hasAdjustedPaidAmount(payout: PayoutItem): boolean {
+    return this.isPaid(payout) && payout.paidAmount !== null && payout.paidAmount !== payout.amount;
+  }
+
+  getDisplayedAmount(payout: PayoutItem): number {
+    return payout.paidAmount ?? payout.amount;
+  }
+
+  getProofUrl(proofUrl: string | null): string | null {
+    if (!proofUrl) return null;
+    if (/^https?:\/\//i.test(proofUrl)) return proofUrl;
+
+    return `${environment.apiUrl.replace(/\/$/, '')}/${proofUrl.replace(/^\//, '')}`;
   }
 
   formatDate(ds: string): string {
